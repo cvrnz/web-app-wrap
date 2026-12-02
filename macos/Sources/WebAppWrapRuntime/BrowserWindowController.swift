@@ -207,10 +207,26 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         screensAreAsleep || systemIsAsleep || Date().timeIntervalSince(lastScreenChange) < Self.screenSettleTime
     }
 
+    /// True if at least half of `frame` is on a screen. Tiling window managers (AeroSpace)
+    /// hide a window on another workspace by moving it almost entirely off screen, into a
+    /// corner. That frame isn't the user's: remembering it and restoring it after a screen
+    /// change sent the window back into hiding right after switching to it, and AeroSpace
+    /// moved it back, over and over (the window blinked on and off for seconds).
+    static func isMostlyOnScreen(_ frame: NSRect) -> Bool {
+        let area = frame.width * frame.height
+        guard area > 0 else { return false }
+        let onScreen = NSScreen.screens.reduce(CGFloat(0)) { sum, screen in
+            let part = screen.frame.intersection(frame)
+            return part.isNull ? sum : sum + part.width * part.height
+        }
+        return onScreen >= area / 2
+    }
+
     /// Saves the window's frame for the current screens.
     private func rememberFrame() {
         guard !screensAreSettling, let window, window.isVisible, !window.isMiniaturized,
-              !isFullScreen, !window.styleMask.contains(.fullScreen)
+              !isFullScreen, !window.styleMask.contains(.fullScreen),
+              Self.isMostlyOnScreen(window.frame)
         else { return }
         framesByScreenLayout[Self.screenLayout] = window.frame
     }
@@ -239,11 +255,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     /// Puts back the frame the window had the last time the screens were arranged like this.
+    /// Leaves alone a window a window manager has parked off screen (it would pull it onto
+    /// the wrong workspace), and never restores a frame that is mostly off screen.
     private func restoreFrameForScreens() {
         guard !screensAreAsleep, !systemIsAsleep, let window, !window.isMiniaturized,
               !isFullScreen, !window.styleMask.contains(.fullScreen),
               let saved = framesByScreenLayout[Self.screenLayout], window.frame != saved,
-              NSScreen.screens.contains(where: { $0.frame.insetBy(dx: -1, dy: -1).intersects(saved) })
+              Self.isMostlyOnScreen(saved), Self.isMostlyOnScreen(window.frame)
         else { return }
         window.setFrame(saved, display: true)
         relayoutContent()
@@ -260,7 +278,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowDidEndLiveResize(_ notification: Notification) {
         // Dragged by the user, so it counts even right after a screen change.
-        guard let window, !isFullScreen else { return }
+        guard let window, !isFullScreen, Self.isMostlyOnScreen(window.frame) else { return }
         framesByScreenLayout[Self.screenLayout] = window.frame
     }
 
@@ -696,8 +714,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         guard !pages.isEmpty else { return nil }
         // The frame from before full screen; a reopened window starts out of full screen.
-        let frame = isFullScreen || window?.styleMask.contains(.fullScreen) == true
-            ? framesByScreenLayout[Self.screenLayout] : window?.frame
+        // Likewise the last on-screen frame while a window manager has it parked off screen.
+        var frame = window?.frame
+        if isFullScreen || window?.styleMask.contains(.fullScreen) == true
+            || !(frame.map(Self.isMostlyOnScreen) ?? false) {
+            frame = framesByScreenLayout[Self.screenLayout]
+        }
         return SavedTabs.Window(profile: profileID, tabs: pages, selected: selected, frame: frame)
     }
 
