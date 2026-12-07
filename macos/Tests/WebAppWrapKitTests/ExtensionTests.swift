@@ -232,6 +232,35 @@ final class ExtensionStoreTests: XCTestCase {
         XCTAssertEqual(found[3].browser, "Google Chrome")
         XCTAssertEqual(found[3].browserID, vimium)
     }
+
+    func testFindsSafariExtensionsInApps() throws {
+        let applications = root.appendingPathComponent("Applications")
+        func add(app: String, appex: String, point: String, bundleID: String, manifest: String) throws {
+            let contents = applications.appendingPathComponent("\(app).app/Contents/PlugIns/\(appex).appex/Contents")
+            let resources = contents.appendingPathComponent("Resources")
+            try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+            let info: NSDictionary = [
+                "CFBundleIdentifier": bundleID,
+                "NSExtension": ["NSExtensionPointIdentifier": point],
+            ]
+            info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
+            try Data(manifest.utf8).write(to: resources.appendingPathComponent("manifest.json"))
+        }
+        try add(app: "Bitwarden", appex: "safari", point: "com.apple.Safari.web-extension",
+                bundleID: "com.bitwarden.desktop.safari", manifest: #"{"manifest_version": 2, "name": "Bitwarden", "version": "2026.11.0"}"#)
+        try add(app: "Bitwarden", appex: "autofill-extension", point: "com.apple.authentication-services-credential-provider-ui",
+                bundleID: "com.bitwarden.desktop.autofill-extension", manifest: #"{"manifest_version": 2, "name": "Not Safari", "version": "1"}"#)
+        try add(app: "Copy", appex: "safari", point: "com.apple.Safari.web-extension",
+                bundleID: "com.bitwarden.desktop.safari", manifest: #"{"manifest_version": 2, "name": "Duplicate", "version": "1"}"#)
+
+        let found = BrowserExtension.findSafari(applicationFolders: [applications, root.appendingPathComponent("Missing")])
+        XCTAssertEqual(found.map(\.manifest.name), ["Bitwarden"], "only Safari web extensions, each bundle ID once")
+        XCTAssertEqual(found[0].browser, BrowserExtension.safari)
+        XCTAssertEqual(found[0].profile, "Bitwarden")
+        XCTAssertEqual(found[0].sourceName, "Bitwarden (Safari)")
+        XCTAssertEqual(found[0].folder.lastPathComponent, "Resources")
+        XCTAssertEqual(BrowserExtension.browserNames.last, "Safari")
+    }
 }
 
 final class ExtensionCompatTests: XCTestCase {

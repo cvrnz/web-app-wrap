@@ -263,7 +263,9 @@ macOS 15.4 or later.
    - **Import from Chrome or Another Browser…** lists the extensions installed
      in Chrome, Chromium, Brave, Edge, Helium, Vivaldi, Arc, Dia, Comet,
      Opera, Yandex and Thorium (and the beta, dev, canary and nightly
-     versions of Chrome, Brave, Edge and Vivaldi). Pick the ones you want.
+     versions of Chrome, Brave, Edge and Vivaldi), plus Safari extensions that
+     come inside Mac apps in Applications (listed as **Safari**, such as
+     Bitwarden's from the Mac App Store). Pick the ones you want.
      The **Browsers** menu at the top chooses which browsers' extensions are
      listed, and WebAppWrap remembers your choice.
    - **Add from File or Folder…** takes an unpacked extension folder (with a
@@ -303,10 +305,16 @@ What to expect:
   That includes most extensions that talk to their desktop app (native
   messaging), Chrome sign-in (`identity`), and request blocking with
   `webRequestBlocking`. Use **uBlock Origin Lite** rather than uBlock Origin.
-- **Bitwarden** works from Chrome's version: the apps answer the messages it
-  would send to its desktop app (the clipboard, saving exports, its timer).
-  Unlocking with Touch ID needs Bitwarden's own desktop app, so it's not
-  available; use your master password or a PIN.
+- **Bitwarden** works from Chrome's version, or from the Safari version that
+  comes with Bitwarden's Mac App Store app (import it from **Safari** in the
+  import list). The apps answer the messages it would send to its desktop app
+  (the clipboard, saving exports, its timer). Unlocking with Touch ID needs
+  Bitwarden's own desktop app, so it's not available; use your master password
+  or a PIN. Each app has its own copy, so you log in to Bitwarden once per app.
+- **Passkeys** come from Bitwarden, not macOS. The apps can't use macOS's
+  passkeys (Apple gives that only to browsers it approves), but once you're
+  logged in to Bitwarden in an app, Bitwarden should take over sites' passkey
+  requests there and keep the passkeys in your vault (not tested end to end).
 - Keyboard shortcuts declared in an extension's manifest work in the app's
   windows. Side panels and extension items in the right-click menu aren't
   supported yet.

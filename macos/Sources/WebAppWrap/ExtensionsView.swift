@@ -102,7 +102,7 @@ struct ExtensionsView: View {
         guard !found.isEmpty else {
             let alert = NSAlert()
             alert.messageText = "No browser extensions found"
-            alert.informativeText = "WebAppWrap looks in Chrome, Chromium, Brave, Edge, Helium, Vivaldi, Arc, Dia, Comet, Opera, Yandex and Thorium, including their beta and nightly versions. To install another extension, use Add from File or Folder."
+            alert.informativeText = "WebAppWrap looks in Chrome, Chromium, Brave, Edge, Helium, Vivaldi, Arc, Dia, Comet, Opera, Yandex and Thorium, including their beta and nightly versions, and for Safari extensions that come with Mac apps in Applications. To install another extension, use Add from File or Folder."
             alert.runModal()
             return
         }
@@ -226,7 +226,7 @@ private struct BrowserImportSheet: View {
     /// Browsers with extensions to import, in the order WebAppWrap looks in them.
     private var browsers: [String] {
         let present = Set(found.map(\.browser))
-        return BrowserExtension.browsers.map(\.name).filter(present.contains)
+        return BrowserExtension.browserNames.filter(present.contains)
     }
 
     private var hiddenBrowsers: Set<String> {

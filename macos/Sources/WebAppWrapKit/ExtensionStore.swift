@@ -276,4 +276,55 @@ public struct BrowserExtension: Equatable, Identifiable {
             ($0.manifest.name.lowercased(), $0.browser) < ($1.manifest.name.lowercased(), $1.browser)
         }
     }
+
+    // MARK: - Safari extensions in Mac apps
+
+    /// Shown as the browser for extensions found in Mac apps; `profile` is then the app's name.
+    public static let safari = "Safari"
+
+    /// Every browser's name, in the order they're looked in, Safari last.
+    public static var browserNames: [String] { browsers.map(\.name) + [safari] }
+
+    /// What to record as an installed extension's source, e.g. "Helium" or "Bitwarden (Safari)".
+    public var sourceName: String { browser == Self.safari ? "\(profile) (Safari)" : browser }
+
+    /// Safari web extensions that come inside Mac apps (such as Bitwarden's from the App Store):
+    /// each app's Contents/PlugIns/*.appex whose extension point is Safari's, with the
+    /// extension's files in the appex's Contents/Resources. Looks at the apps directly in each
+    /// folder. Sorted like `find`.
+    public static func findSafari(applicationFolders: [URL]) -> [BrowserExtension] {
+        let fileManager = FileManager.default
+        var found: [BrowserExtension] = []
+        var seen = Set<String>()
+        for folder in applicationFolders {
+            let apps = ((try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .filter { $0.pathExtension == "app" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            for app in apps {
+                let plugIns = app.appendingPathComponent("Contents/PlugIns", isDirectory: true)
+                let appexes = ((try? fileManager.contentsOfDirectory(at: plugIns, includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.pathExtension == "appex" }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                for appex in appexes {
+                    guard let info = NSDictionary(contentsOf: appex.appendingPathComponent("Contents/Info.plist")),
+                          let point = (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String,
+                          point == "com.apple.Safari.web-extension"
+                    else { continue }
+                    let resources = appex.appendingPathComponent("Contents/Resources", isDirectory: true)
+                    let bundleID = info["CFBundleIdentifier"] as? String ?? appex.lastPathComponent
+                    guard !seen.contains(bundleID), let manifest = try? ExtensionManifest.read(from: resources),
+                          !manifest.isTheme
+                    else { continue }
+                    seen.insert(bundleID)
+                    found.append(BrowserExtension(
+                        browser: safari, profile: app.deletingPathExtension().lastPathComponent,
+                        browserID: bundleID, folder: resources, manifest: manifest
+                    ))
+                }
+            }
+        }
+        return found.sorted {
+            ($0.manifest.name.lowercased(), $0.profile) < ($1.manifest.name.lowercased(), $1.profile)
+        }
+    }
 }

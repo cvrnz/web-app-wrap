@@ -51,7 +51,7 @@ extension BuilderModel {
         var failures: [String] = []
         for item in found {
             do {
-                try extensionStore.install(from: item.folder, manifest: item.manifest, sourceName: item.browser)
+                try extensionStore.install(from: item.folder, manifest: item.manifest, sourceName: item.sourceName)
             } catch {
                 failures.append("\(item.manifest.name): \(error.localizedDescription)")
             }
@@ -63,8 +63,13 @@ extension BuilderModel {
     }
 
     func browserExtensions() -> [BrowserExtension] {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return BrowserExtension.find(applicationSupport: support)
+        let fileManager = FileManager.default
+        let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let applications = [URL(fileURLWithPath: "/Applications", isDirectory: true)]
+            + fileManager.urls(for: .applicationDirectory, in: .userDomainMask)
+        return (BrowserExtension.find(applicationSupport: support)
+            + BrowserExtension.findSafari(applicationFolders: applications))
+            .sorted { ($0.manifest.name.lowercased(), $0.browser) < ($1.manifest.name.lowercased(), $1.browser) }
     }
 
     /// The folder holding manifest.json: the chosen folder, or a .zip or .crx unpacked into `workFolder`.
